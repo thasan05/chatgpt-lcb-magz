@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { DndContext, DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -9,6 +10,7 @@ import { useMagazineStore } from "@/store/magazine-store";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { exportNodesAsPdf, exportNodeAsPng } from "@/lib/export";
+import { decideLayout } from "@/lib/layout-engine";
 import type { MagazineSection } from "@/lib/types";
 
 function SortableSection({ section, selected }: { section: MagazineSection; selected: boolean }) {
@@ -31,7 +33,7 @@ function SortableSection({ section, selected }: { section: MagazineSection; sele
 }
 
 export function EditorPanel() {
-  const { draft, selectedSectionId, autosavedAt, updateCover, updateTheme, selectTemplate, updateSection, reorderSections } = useMagazineStore();
+  const { draft, selectedSectionId, autosavedAt, updateCover, updateTheme, selectTemplate, updateSection, reorderSections, resetDraft } = useMagazineStore();
   const selected = draft.sections.find((section) => section.id === selectedSectionId) ?? draft.sections[0];
 
   const onDragEnd = (event: DragEndEvent) => {
@@ -39,6 +41,21 @@ export function EditorPanel() {
   };
 
   const pages = () => Array.from(document.querySelectorAll<HTMLElement>("[data-export-page] > .magazine-paper"));
+
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
+
+  const runExport = async (task: () => Promise<void>) => {
+    setExporting(true);
+    setExportError("");
+    try {
+      await task();
+    } catch {
+      setExportError("Export stopped because a photo could not be loaded. Check the image links, then try again.");
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <aside className="no-print sticky top-0 h-screen overflow-y-auto border-r border-white/80 bg-white/75 p-5 backdrop-blur-2xl">
@@ -50,12 +67,14 @@ export function EditorPanel() {
           </div>
           <div className="grid h-12 w-12 place-items-center rounded-2xl bg-white text-[#0A66C2] font-black">in</div>
         </div>
-        <div className="mt-5 flex items-center gap-2 rounded-2xl bg-white/10 px-3 py-2 text-sm text-white/75"><Save size={16} /> Autosaved {autosavedAt}</div>
+        <div className="mt-5 flex items-center gap-2 rounded-2xl bg-white/10 px-3 py-2 text-sm text-white/75"><Save size={16} /> {autosavedAt ? `Saved in this browser ${autosavedAt}` : "Saves in this browser as you type"}</div>
       </div>
 
       <div className="mt-5 grid gap-3">
-        <Button onClick={() => exportNodesAsPdf(pages())}><Download size={16} /> Export magazine PDF</Button>
-        <Button variant="secondary" onClick={() => pages()[0] && exportNodeAsPng(pages()[0], "lcb-cover.png")}><FileImage size={16} /> Export cover PNG</Button>
+        <Button disabled={exporting} onClick={() => runExport(() => exportNodesAsPdf(pages()))}><Download size={16} /> {exporting ? "Exporting…" : "Export magazine PDF"}</Button>
+        <Button variant="secondary" disabled={exporting} onClick={() => runExport(async () => { if (pages()[0]) await exportNodeAsPng(pages()[0], "lcb-cover.png"); })}><FileImage size={16} /> Export cover PNG</Button>
+        <Button variant="ghost" onClick={() => { if (window.confirm("Replace your work with the sample magazine? This cannot be undone.")) resetDraft(); }}>Start again from the sample</Button>
+        {exportError && <p role="alert" className="text-sm font-semibold text-red-700">{exportError}</p>}
       </div>
 
       <section className="mt-6 grid gap-4 rounded-[2rem] border border-white bg-white/80 p-5 shadow-xl shadow-slate-200/40">
@@ -67,6 +86,7 @@ export function EditorPanel() {
           <Field label="Date"><Input value={draft.cover.date} onChange={(e) => updateCover("date", e.target.value)} /></Field>
         </div>
         <Field label="Cover image URL"><Input value={draft.cover.image} onChange={(e) => updateCover("image", e.target.value)} /></Field>
+        <p className="text-xs leading-5 text-slate-500">Links from images.unsplash.com and www.linkedincommunitybangladesh.com work.</p>
       </section>
 
       <section className="mt-6 grid gap-4 rounded-[2rem] border border-white bg-white/80 p-5 shadow-xl shadow-slate-200/40">
@@ -99,6 +119,7 @@ export function EditorPanel() {
         <Field label="Title"><Input value={selected.title} onChange={(e) => updateSection(selected.id, { title: e.target.value })} /></Field>
         <Field label="Subtitle"><Textarea value={selected.subtitle} onChange={(e) => updateSection(selected.id, { subtitle: e.target.value })} /></Field>
         <Field label="Body"><Textarea className="min-h-56" value={selected.body} onChange={(e) => updateSection(selected.id, { body: e.target.value })} /></Field>
+        <p className="text-xs leading-5 text-slate-500">Leave an empty line to start a new paragraph. Layout: {decideLayout(selected).reason}</p>
       </section>}
     </aside>
   );
