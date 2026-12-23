@@ -32,9 +32,9 @@ body {
 button, input, textarea, select { font: inherit; }
 
 .magazine-paper {
-  width: min(100%, 794px);
-  min-height: 1123px;
-  aspect-ratio: 794 / 1123;
+  /* A4 at 96 dpi. Fixed, so a narrow window cannot change the exported page. */
+  width: 794px;
+  height: 1123px;
   background: var(--paper);
   box-shadow: 0 30px 80px rgba(6,24,41,.18), 0 1px 0 rgba(255,255,255,.85) inset;
 }
@@ -63,10 +63,9 @@ button, input, textarea, select { font: inherit; }
 @media print {
   body { background: white; }
   .no-print { display: none !important; }
-  .magazine-paper { box-shadow: none; width: 210mm; min-height: 297mm; }
+  .magazine-paper { box-shadow: none; width: 210mm; height: 297mm; }
 }
 
 @media (max-width: 1024px) {
   .editor-grid { grid-template-columns: 1fr; }
-  .magazine-paper { transform-origin: top center; }
 }

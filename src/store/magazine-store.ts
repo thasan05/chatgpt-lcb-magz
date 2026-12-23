@@ -1,9 +1,11 @@
 "use client";
 
 import { create } from "zustand";
+import { persist } from "zustand/middleware";
 import type { MagazineDraft, MagazineSection, MagazineTemplateId } from "@/lib/types";
 import { initialDraft } from "@/lib/sample-data";
 import { estimateReadingTime } from "@/lib/layout-engine";
+import { magazineTemplates } from "@/lib/templates";
 
 interface MagazineState {
   draft: MagazineDraft;
@@ -15,17 +17,20 @@ interface MagazineState {
   updateSection: (id: string, patch: Partial<MagazineSection>) => void;
   reorderSections: (activeId: string, overId: string) => void;
   selectSection: (id: string) => void;
+  resetDraft: () => void;
 }
 
 const stamp = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
-export const useMagazineStore = create<MagazineState>((set) => ({
-  draft: initialDraft,
-  selectedSectionId: initialDraft.sections[0]?.id ?? "",
-  autosavedAt: stamp(),
+const fresh = { draft: initialDraft, selectedSectionId: initialDraft.sections[0]?.id ?? "", autosavedAt: "" };
+
+// Saved in this browser. The page loads it after the first render (see page.tsx),
+// because the server cannot know what the browser holds.
+export const useMagazineStore = create<MagazineState>()(persist((set) => ({
+  ...fresh,
   updateCover: (field, value) => set((state) => ({ draft: { ...state.draft, cover: { ...state.draft.cover, [field]: value } }, autosavedAt: stamp() })),
   updateTheme: (patch) => set((state) => ({ draft: { ...state.draft, theme: { ...state.draft.theme, ...patch } }, autosavedAt: stamp() })),
-  selectTemplate: (template) => set((state) => ({ draft: { ...state.draft, theme: { ...state.draft.theme, template } }, autosavedAt: stamp() })),
+  selectTemplate: (template) => set((state) => ({ draft: { ...state.draft, theme: { ...state.draft.theme, template, primary: magazineTemplates[template].palette[0], accent: magazineTemplates[template].palette[1] } }, autosavedAt: stamp() })),
   updateSection: (id, patch) => set((state) => ({
     draft: {
       ...state.draft,
@@ -46,5 +51,6 @@ export const useMagazineStore = create<MagazineState>((set) => ({
     sections.splice(overIndex, 0, moved);
     return { draft: { ...state.draft, sections }, autosavedAt: stamp() };
   }),
-  selectSection: (id) => set({ selectedSectionId: id })
-}));
+  selectSection: (id) => set({ selectedSectionId: id }),
+  resetDraft: () => set(fresh)
+}), { name: "lcb-magazine-draft", version: 1, skipHydration: true }));

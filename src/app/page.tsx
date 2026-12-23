@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { motion } from "framer-motion";
 import { EditorPanel } from "@/components/editor/editor-panel";
 import { MagazinePreview } from "@/components/magazine/magazine-preview";
@@ -8,6 +9,7 @@ import { magazineTemplates } from "@/lib/templates";
 
 export default function Home() {
   const draft = useMagazineStore((state) => state.draft);
+  useEffect(() => { void useMagazineStore.persist.rehydrate(); }, []);
   const activeTemplate = magazineTemplates[draft.theme.template];
 
   return (
