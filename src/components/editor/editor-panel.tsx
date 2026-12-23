@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { DndContext, DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -40,6 +41,21 @@ export function EditorPanel() {
 
   const pages = () => Array.from(document.querySelectorAll<HTMLElement>("[data-export-page] > .magazine-paper"));
 
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
+
+  const runExport = async (task: () => Promise<void>) => {
+    setExporting(true);
+    setExportError("");
+    try {
+      await task();
+    } catch {
+      setExportError("Export stopped because a photo could not be loaded. Check the image links, then try again.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <aside className="no-print sticky top-0 h-screen overflow-y-auto border-r border-white/80 bg-white/75 p-5 backdrop-blur-2xl">
       <div className="rounded-[2rem] bg-[#061829] p-5 text-white shadow-2xl shadow-blue-950/20">
@@ -54,8 +70,9 @@ export function EditorPanel() {
       </div>
 
       <div className="mt-5 grid gap-3">
-        <Button onClick={() => exportNodesAsPdf(pages())}><Download size={16} /> Export magazine PDF</Button>
-        <Button variant="secondary" onClick={() => pages()[0] && exportNodeAsPng(pages()[0], "lcb-cover.png")}><FileImage size={16} /> Export cover PNG</Button>
+        <Button disabled={exporting} onClick={() => runExport(() => exportNodesAsPdf(pages()))}><Download size={16} /> {exporting ? "Exporting…" : "Export magazine PDF"}</Button>
+        <Button variant="secondary" disabled={exporting} onClick={() => runExport(async () => { if (pages()[0]) await exportNodeAsPng(pages()[0], "lcb-cover.png"); })}><FileImage size={16} /> Export cover PNG</Button>
+        {exportError && <p role="alert" className="text-sm font-semibold text-red-700">{exportError}</p>}
       </div>
 
       <section className="mt-6 grid gap-4 rounded-[2rem] border border-white bg-white/80 p-5 shadow-xl shadow-slate-200/40">
